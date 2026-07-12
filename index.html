@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SCRIMSWALLAH | Official Portal</title>
+    <style>
+        :root { --primary: #00ff88; --secondary: #ff3366; --bg: #0a0a0c; --glass: rgba(255, 255, 255, 0.05); }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: white; margin: 0; padding: 15px; }
+        .container { max-width: 600px; margin: auto; }
+        
+        .card { background: var(--glass); backdrop-filter: blur(15px); border: 1px solid rgba(255,255,255,0.1); padding: 20px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); margin-bottom: 20px; }
+        h1, h2, h3 { text-align: center; color: var(--primary); text-transform: uppercase; margin-top: 0; }
+        
+        input, select, textarea, button { width: 100%; padding: 12px; margin: 8px 0; border-radius: 10px; border: 1px solid #333; background: #16161a; color: white; box-sizing: border-box; font-family: inherit; }
+        button { cursor: pointer; font-weight: bold; border: none; transition: 0.3s; }
+        .btn-primary { background: var(--primary); color: black; }
+        .btn-danger { background: var(--secondary); color: white; }
+        .btn-add { background: #00ccff; color: black; }
+        
+        table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        th { background: rgba(255,255,255,0.1); padding: 8px; }
+        td { padding: 8px; border-bottom: 1px solid #333; text-align: center; }
+        
+        .view-section { display: none; }
+        .active-view { display: block; }
+        
+        .booking-card { background: #16161a; padding: 15px; margin: 10px 0; border-radius: 10px; border: 1px solid #333; position: relative; }
+        .slot-badge { position: absolute; top: 15px; right: 15px; background: var(--primary); color: black; padding: 3px 8px; border-radius: 5px; font-weight: bold; font-size: 12px; }
+        
+        .status-box { margin-top: 10px; padding: 10px; border-radius: 8px; }
+        .status-pending { background: rgba(255, 170, 0, 0.1); border-left: 4px solid #ffaa00; }
+        .status-confirmed { background: rgba(0, 255, 136, 0.1); border-left: 4px solid #00ff88; }
+        .status-rejected { background: rgba(255, 51, 102, 0.1); border-left: 4px solid #ff3366; }
+        .winner-card { background: rgba(255, 215, 0, 0.1); border-left: 4px solid gold; padding: 10px; margin: 5px 0; border-radius: 8px; }
+    </style>
+</head>
+<body>
+
+<div class="container" id="app">
+    <div id="main-menu" class="view-section active-view card">
+        <h1>SCRIMSWALLAH</h1>
+        <p style="text-align:center; color:#aaa; margin-top:-10px;">Professional eSports Portal</p>
+        <button class="btn-primary" onclick="switchView('player-login-screen')">PLAYER LOGIN</button>
+        <button class="btn-danger" onclick="switchView('admin-login')">ADMIN LOGIN</button>
+    </div>
+
+    <div id="player-login-screen" class="view-section card">
+        <h2>Player Login</h2>
+        <input type="text" id="pPhone" placeholder="10-Digit Mobile Number" maxlength="10">
+        <button class="btn-primary" onclick="loginPlayer()">LOGIN</button>
+        <button onclick="switchView('main-menu')" style="background:transparent; border:1px solid #333;">Back</button>
+    </div>
+
+    <div id="admin-login" class="view-section card">
+        <h2>Admin Access</h2>
+        <input type="password" id="aPass" placeholder="Enter Password">
+        <button class="btn-danger" onclick="loginAdmin()">UNLOCK DASHBOARD</button>
+        <button onclick="switchView('main-menu')" style="background:transparent; border:1px solid #333;">Back</button>
+    </div>
+
+    <div id="dashboard" class="view-section">
+        <div id="content"></div>
+    </div>
+</div>
+
+<script>
+    // --- DATABASE ---
+    let matches = JSON.parse(localStorage.getItem('swMatches')) || [];
+    let players = JSON.parse(localStorage.getItem('swPlayers')) || [];
+    let currentUser = null;
+
+    function switchView(id) {
+        document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active-view'));
+        document.getElementById(id).classList.add('active-view');
+    }
+
+    function loginPlayer() {
+        let p = document.getElementById('pPhone').value;
+        if(p.length === 10) { currentUser = p; switchView('dashboard'); renderPlayer(); }
+        else { alert("Enter a valid 10-digit number!"); }
+    }
+
+    function loginAdmin() {
+        if(document.getElementById('aPass').value === 'ScrimsWallah011') { switchView('dashboard'); renderAdmin(); }
+        else { alert("Wrong Password!"); }
+    }
+
+    // --- PLAYER PORTAL ---
+    function renderPlayer() {
+        let myBookings = players.filter(p => p.p === currentUser);
+        
+        let bookingsHTML = myBookings.length > 0 ? myBookings.map((b, index) => {
+            let mData = matches.find(m => m.id === b.mId) || {};
+            
+            let statusArea = '';
+            let slotBadge = '';
+
+            if(b.status === 'Confirmed') {
+                slotBadge = `<div class="slot-badge">Slot #${b.slot || '?'}</div>`;
+                statusArea = `<div class="status-box status-confirmed">
+                    <b style="color:#00ff88;">✅ Payment Confirmed!</b><br>
+                    <span style="font-size:13px; color:#ddd;">📢 ${mData.notice || 'ID Pass on Time'}</span><br>
+                    <a href="${mData.wpLink || '#'}" target="_blank" style="text-decoration:none;">
+                        <button style="background:#25D366; color:white; padding:8px; margin-top:10px;">JOIN WHATSAPP FOR ID/PASS</button>
+                    </a>
+                   </div>`;
+            } else if(b.status === 'Rejected') {
+                statusArea = `<div class="status-box status-rejected">
+                    <b style="color:#ff3366;">❌ Booking Rejected</b><br>
+                    <span style="font-size:12px; color:#aaa;">UTR or details invalid. Contact Admin.</span>
+                   </div>`;
+            } else {
+                // NEW PENDING TEXT LOGIC ADDED HERE
+                statusArea = `<div class="status-box status-pending">
+                    <b style="color:#ffaa00;">⏳ Payment Pending</b><br>
+                    <span style="font-size:12px; color:#aaa;">Admin jaldi hi aapka payment status update kar denge, aap yahan aakar check karte rahiyega. <br><br><b>Note:</b> Match ke baad results aur payment ke liye bhi yahin aakar check kijiyega. Jab win declare ho jaye, tab aapko yahan apna UPI ID daalna hoga prize claim karne ke liye.</span>
+                   </div>`;
+            }
+
+            let claimArea = '';
+            if(b.winPrize && b.winPrize !== '0' && b.winPrize !== '') {
+                // NEW UPI INSTRUCTION LOGIC ADDED HERE
+                claimArea = `<div style="margin-top:10px; padding:10px; background:rgba(0,255,136,0.1); border:1px solid #00ff88; border-radius:8px;">
+                    <b style="color:#00ff88;">🏆 Congratulations! You Won: ₹${b.winPrize}</b><br>
+                    <span style="font-size:12px; color:#ddd;">Prize lene ke liye apna UPI ID yahan daalein:</span>
+                    <input type="text" id="upi${index}" placeholder="Enter your UPI ID" value="${b.upi || ''}" style="padding:8px; margin-top:5px;">
+                    <button class="btn-primary" style="padding:8px;" onclick="saveUPI('${b.p}', '${b.t}', ${index})">Submit UPI</button>
+                </div>`;
+            }
+            
+            let resultTag = b.mRes && b.mRes !== 'TBD' ? ` | <b>Result:</b> <span style="color:${b.mRes==='Won'?'#00ff88':'#ff3366'}">${b.mRes}</span>` : '';
+
+            return `<div class="booking-card">
+                ${slotBadge}
+                <b style="color:var(--primary); font-size:16px;">${mData.name || 'Deleted Match'}</b> <br>
+                <b>Team:</b> ${b.t} | <b>Pos:</b> ${b.pos || '-'} | <b>Kills:</b> ${b.kill || '-'}${resultTag}
+                ${statusArea}
+                ${claimArea}
+            </div>`;
+        }).join('') : '<p style="color:#aaa; text-align:center;">No bookings yet.</p>';
+
+        let winners = players.filter(p => p.pos && p.pos !== '');
+        let leaderboardHTML = winners.length > 0 ? winners.map(w => 
+            `<div class="winner-card">🏅 <b>#${w.pos} ${w.t}</b> (Kills: ${w.kill || '0'}) - Won ₹${w.winPrize || '0'}</div>`
+        ).join('') : '<p style="color:#aaa; text-align:center;">Results not declared yet.</p>';
+
+        let matchOptions = matches.length > 0 
+            ? matches.map(m=>`<option value="${m.id}">${m.name}</option>`).join('')
+            : `<option disabled selected>No Matches Available</option>`;
+
+        document.getElementById('content').innerHTML = `
+            <div class="card">
+                <h3>Book Your Slot</h3>
+                <select id="mSelect" onchange="updateMatchInfo()">${matchOptions}</select>
+                <div id="mInfo" style="font-size:13px; color:#aaa; margin:10px 0; text-align:center;"></div>
+                <input type="text" id="tName" placeholder="Team Name">
+                <input type="text" id="uTr" placeholder="12-Digit UTR Number" maxlength="12" oninput="this.value=this.value.replace(/[^0-9]/g,'')">
+                <button class="btn-primary" onclick="bookSlot()">CONFIRM BOOKING</button>
+            </div>
+
+            <div class="card">
+                <h3>My Bookings & ID Pass</h3>
+                ${bookingsHTML}
+            </div>
+
+            <div class="card">
+                <h3>🏆 Match Results</h3>
+                ${leaderboardHTML}
+            </div>
+
+            <p style="text-align:center; font-size:13px; color:#aaa;">Support: Anmol <b>76663-90285</b></p>
+            <button class="btn-danger" onclick="location.reload()">Logout</button>
+        `;
+        if(matches.length > 0) updateMatchInfo();
+    }
+
+    function bookSlot() {
+        let mSelect = document.getElementById('mSelect');
+        if(!mSelect || !mSelect.value || matches.length === 0) return alert("No matches available to book!");
+        let mId = mSelect.value;
+        let tName = document.getElementById('tName').value;
+        let uTr = document.getElementById('uTr').value;
+
+        let currentLobbyPlayers = players.filter(p => p.mId === mId);
+        if(currentLobbyPlayers.length >= 12) return alert("❌ LOBBY FULL! All 12 slots are booked.");
+        
+        if(!tName) return alert("Enter Team Name!");
+        if(uTr.length !== 12) return alert("❌ Invalid UTR! Enter a valid 12-digit UTR.");
+
+        let assignedSlot = currentLobbyPlayers.length + 1;
+
+        players.push({
+            mId: mId, 
+            t: tName, 
+            u: uTr, 
+            p: currentUser, 
+            status: 'Pending', 
+            pos: '', 
+            kill: '', 
+            winPrize: '', 
+            upi: '', 
+            mRes: 'TBD',
+            slot: assignedSlot
+        });
+        
+        localStorage.setItem('swPlayers', JSON.stringify(players));
+        
+        alert("✅ Booking Sent! Admin jaldi hi status update kar denge.");
+        renderPlayer();
+    }
+
+    function updateMatchInfo() {
+        let m = matches.find(x => x.id === document.getElementById('mSelect').value);
+        if(m) {
+            let bookedSlots = players.filter(p => p.mId === m.id).length;
+            document.getElementById('mInfo').innerHTML = `
+                Entry: ₹${m.fee || 0} | Prize: <b style="color:var(--primary)">₹${m.prize || 0}</b><br>
+                Slots Filled: <b style="color:${bookedSlots >= 12 ? 'red' : '#00ff88'}">${bookedSlots}/12</b>
+            `;
+        }
+    }
+
+    function saveUPI(phone, team, idx) {
+        let upiVal = document.getElementById('upi'+idx).value;
+        let playerIndex = players.findIndex(p => p.p === phone && p.t === team);
+        if(playerIndex > -1) {
+            players[playerIndex].upi = upiVal;
+            localStorage.setItem('swPlayers', JSON.stringify(players));
+            alert("✅ UPI ID Saved! Prize will be sent soon.");
+        }
+    }
+
+    // --- ADMIN PORTAL ---
+    function renderAdmin() {
+        let lobbiesConfig = matches.map((m, i) => `
+            <div style="background:#16161a; padding:15px; margin-bottom:15px; border-radius:10px; border:1px solid #333;">
+                <b style="color:var(--primary); font-size:16px;">Edit Match: ${m.name}</b>
+                <input value="${m.name}" id="mName${i}" placeholder="Lobby Name">
+                <div style="display:flex; gap:10px;">
+                    <input value="${m.fee || ''}" id="mFee${i}" placeholder="Entry Fee (₹)">
+                    <input value="${m.prize || ''}" id="mPrize${i}" placeholder="Prize (₹)">
+                </div>
+                <input value="${m.notice || ''}" id="mNotice${i}" placeholder="WhatsApp Notice">
+                <input value="${m.wpLink || ''}" id="mWpLink${i}" placeholder="WhatsApp Group Link">
+                <button class="btn-danger" style="margin-top:10px;" onclick="deleteMatch(${i})">🗑️ Delete This Match</button>
+            </div>
+        `).join('');
+
+        document.getElementById('content').innerHTML = `
+            <div class="card" style="border-left:4px solid #ff3366;">
+                <h3 style="color:#ff3366;">⚠️ Reset Tournament Data</h3>
+                <p style="font-size:12px; color:#aaa; text-align:center;">Agla din ya naya tournament shuru karne ke liye saare purane players delete karein.</p>
+                <button class="btn-danger" style="background:#ff3366; color:white;" onclick="resetDailyData()">🔄 RESET ALL PLAYERS DATA</button>
+            </div>
+
+            <div class="card" style="border-left:4px solid #00ccff;">
+                <h3 style="color:#00ccff;">➕ Add New Match</h3>
+                <input type="text" id="newMName" placeholder="Lobby Name (e.g., BGMI Scrims)">
+                <div style="display:flex; gap:10px;">
+                    <input type="number" id="newMFee" placeholder="Entry Fee (₹)">
+                    <input type="number" id="newMPrize" placeholder="Prize Pool (₹)">
+                </div>
+                <input type="text" id="newMNotice" placeholder="Notice (e.g., ID Pass at 9 PM)">
+                <input type="text" id="newMWpLink" placeholder="WhatsApp Link for this Match">
+                <button class="btn-add" onclick="addNewMatch()">+ Create New Match</button>
+            </div>
+
+            <div class="card">
+                <h3>🎮 Manage Existing Lobbies</h3>
+                ${lobbiesConfig}
+                ${matches.length > 0 ? `<button class="btn-primary" onclick="saveMatches()">Save Edited Settings</button>` : `<p style="color:#aaa; text-align:center;">No matches exist. Create one above.</p>`}
+            </div>
+
+            <div class="card" style="overflow-x:auto;">
+                <h3>👥 Registration Approvals</h3>
+                <table id="aTable"></table>
+            </div>
+
+            <div class="card" style="overflow-x:auto;">
+                <h3>🏆 Update Results & Prizes</h3>
+                <table id="rTable"></table>
+            </div>
+
+            <button class="btn-danger" onclick="location.reload()">Logout Admin</button>
+        `;
+        loadAdminTable();
+        loadResultTable();
+    }
+
+    function resetDailyData() {
+        if(confirm("⚠️ WARNING: Kya aap sach mein saare Players ka data delete karna chahte hain?")) {
+            players = [];
+            localStorage.setItem('swPlayers', JSON.stringify(players));
+            alert("✅ Saara data reset ho gaya hai! Naye tournament ke liye portal ready hai.");
+            renderAdmin(); 
+        }
+    }
+
+    function addNewMatch() {
+        let name = document.getElementById('newMName').value;
+        let fee = document.getElementById('newMFee').value;
+        let prize = document.getElementById('newMPrize').value;
+        let notice = document.getElementById('newMNotice').value;
+        let wpLink = document.getElementById('newMWpLink').value;
+        if(!name) return alert("Please enter a Lobby Name!");
+
+        let newId = 'm' + Date.now();
+        matches.push({ id: newId, name, fee, prize, notice, wpLink });
+        localStorage.setItem('swMatches', JSON.stringify(matches));
+        alert("✅ New Match Added Successfully!");
+        renderAdmin();
+    }
+
+    function deleteMatch(index) {
+        if(confirm("Are you sure you want to DELETE this match?")) {
+            matches.splice(index, 1);
+            localStorage.setItem('swMatches', JSON.stringify(matches));
+            renderAdmin();
+        }
+    }
+
+    function saveMatches() {
+        matches.forEach((m, i) => {
+            m.name = document.getElementById('mName'+i).value;
+            m.fee = document.getElementById('mFee'+i).value;
+            m.prize = document.getElementById('mPrize'+i).value;
+            m.notice = document.getElementById('mNotice'+i).value;
+            m.wpLink = document.getElementById('mWpLink'+i).value;
+        });
+        localStorage.setItem('swMatches', JSON.stringify(matches));
+        alert("✅ All Edited Settings Saved!");
+        renderAdmin();
+    }
+
+    function loadAdminTable() {
+        document.getElementById('aTable').innerHTML = `<tr><th>Slot</th><th>Lobby</th><th>Team</th><th>UTR</th><th>Status</th></tr>` + 
+        players.map((p,i) => {
+            let mName = (matches.find(m => m.id === p.mId) || {}).name || '-';
+            let color = p.status === 'Confirmed' ? '#00ff88' : (p.status === 'Rejected' ? '#ff3366' : '#ffaa00');
+            let displaySlot = p.status === 'Confirmed' ? `#${p.slot}` : '⏳';
+            
+            return `<tr>
+                <td><b>${displaySlot}</b></td>
+                <td>${mName}</td>
+                <td>${p.t}</td>
+                <td>${p.u}</td>
+                <td>
+                    <select style="background:#16161a; color:${color}; border:1px solid ${color}; padding:5px; border-radius:5px; width:90px; font-weight:bold; cursor:pointer;" onchange="updateStatus(${i}, this.value)">
+                        <option value="Pending" ${p.status==='Pending'?'selected':''}>Pending</option>
+                        <option value="Confirmed" ${p.status==='Confirmed'?'selected':''}>Confirm</option>
+                        <option value="Rejected" ${p.status==='Rejected'?'selected':''}>Reject</option>
+                    </select>
+                </td>
+            </tr>`;
+        }).join('');
+    }
+
+    function updateStatus(i, val) {
+        players[i].status = val;
+        localStorage.setItem('swPlayers', JSON.stringify(players));
+        loadAdminTable(); 
+        loadResultTable(); 
+    }
+
+    function loadResultTable() {
+        document.getElementById('rTable').innerHTML = `<tr><th>Slot</th><th>Team</th><th>Result</th><th>Pos</th><th>Kills</th><th>Prize(₹)</th><th>UPI</th><th>Save</th></tr>` + 
+        players.map((p,i) => {
+            let displaySlot = p.status === 'Confirmed' ? `#${p.slot}` : '-';
+            return `<tr>
+            <td>${displaySlot}</td>
+            <td>${p.t}</td>
+            <td>
+                <select id="mRes${i}" style="padding:5px; width:60px; background:#16161a; color:white; border:1px solid #333; border-radius:5px;">
+                    <option value="TBD" ${p.mRes==='TBD'?'selected':''}>-</option>
+                    <option value="Won" ${p.mRes==='Won'?'selected':''}>Won</option>
+                    <option value="Lost" ${p.mRes==='Lost'?'selected':''}>Lost</option>
+                </select>
+            </td>
+            <td><input style="width:35px; padding:5px;" id="pos${i}" value="${p.pos || ''}"></td>
+            <td><input style="width:35px; padding:5px;" id="kill${i}" value="${p.kill || ''}"></td>
+            <td><input style="width:45px; padding:5px;" id="prz${i}" value="${p.winPrize || ''}"></td>
+            <td style="font-size:10px;">${p.upi || 'None'}</td>
+            <td><button class="btn-primary" style="padding:5px;" onclick="saveResult(${i})">Save</button></td>
+        </tr>`;
+        }).join('');
+    }
+
+    function saveResult(i) {
+        players[i].mRes = document.getElementById('mRes'+i).value;
+        players[i].pos = document.getElementById('pos'+i).value;
+        players[i].kill = document.getElementById('kill'+i).value;
+        players[i].winPrize = document.getElementById('prz'+i).value;
+        localStorage.setItem('swPlayers', JSON.stringify(players));
+        alert("✅ Result Updated for " + players[i].t);
+    }
+</script>
+</body>
+</html>
